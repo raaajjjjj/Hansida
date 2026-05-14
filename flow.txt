@@ -1,0 +1,45 @@
+1. USER SENDS MESSAGE/FILE
+         |
+2. WhatsApp API -> FastAPI Webhook (main.py)
+         |
+3. Rate Limit Check (per phone, 20/min)
+         |
+4. Parse incoming message (parser.py)
+   -> Is it text? image? document? button? list?
+         |
+5. Route to handler (handler.py - thin router)
+   -> Active quiz? -> features/quiz.py
+   -> Active flashcard? -> features/flashcard.py
+   -> Menu selection? -> dispatch to feature
+   -> Command (menu/reset/help)? -> handle directly
+   -> Regular text? -> features/chat.py
+         |
+6a. If FILE uploaded:
+    -> Detect file type (document.py)
+    -> Extract text (async, non-blocking)
+    -> Chunk text + store in ChromaDB (embeddings.py)
+    -> Show feature menu
+         |
+6b. If TEXT message:
+    -> Check session mode (session.py - SQLite backed)
+    -> Route to appropriate feature module
+         |
+7. Feature Processing (all async):
+   -> Quiz      -> Generate MCQs -> Send with list buttons
+   -> Flashcard -> Generate -> Send with nav buttons
+   -> Revision  -> Summarize -> Send text
+   -> Teach     -> Explain -> Send text
+   -> Project   -> Ideas -> Send text
+   -> Chat      -> RAG context + LLM -> Send text
+         |
+8. LLM Decision (llm.py):
+   -> Groq API available? -> Use LLaMA 3.3-70B
+   -> Groq limit hit?     -> Use Gemini 1.5 Flash
+         |
+9. Send Response back to WhatsApp (sender.py)
+         |
+10. Update user session (SQLite-persisted)
+         |
+11. Background Tasks:
+    -> Temp file cleanup (hourly)
+    -> Expired session cleanup (hourly)

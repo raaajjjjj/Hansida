@@ -1,0 +1,26 @@
+FastAPI          → Web server & webhook
+uvicorn          → Run FastAPI
+
+groq             → Groq API client
+transformers     → HuggingFace models
+torch            → Required for transformers
+accelerate       → Speed up HF models
+bitsandbytes     → Model quantization
+
+langchain        → Text chunking & RAG
+chromadb         → Vector database
+sentence-transformers → Create embeddings
+
+pdfplumber       → Read text PDFs
+pymupdf          → Read scanned PDFs
+python-docx      → Read Word docs
+python-pptx      → Read PowerPoint
+pytesseract      → OCR for images
+Pillow           → Create flashcard images
+pandas           → Read CSV/Excel
+openpyxl         → Excel support
+opencv-python    → Image preprocessing
+
+requests         → HTTP calls
+python-dotenv    → Load .env config
+aiofiles         → Async file handling

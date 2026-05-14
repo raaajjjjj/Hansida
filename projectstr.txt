@@ -1,0 +1,33 @@
+Hansida/
+|
++-- main.py                  # FastAPI server, webhook, rate limiting, temp cleanup
++-- config.py                # Settings, constants, enums
++-- requirements.txt         # All dependencies (pinned)
++-- .gitignore               # Excludes secrets, caches, binaries
++-- README.md                # Setup & documentation
+|
++-- core/
+|   +-- llm.py              # LLM handler (Groq + Gemini fallback, async)
+|   +-- document.py          # Multi-format document processor
+|   +-- embeddings.py        # ChromaDB vector store & RAG (async)
+|   +-- session.py           # SQLite-backed session manager
+|
++-- features/
+|   +-- quiz.py              # MCQ quiz generation, scoring, parsing
+|   +-- flashcard.py         # Flashcard generation, nav, parsing
+|   +-- revision.py          # Revision notes generator
+|   +-- teach.py             # Teaching mode
+|   +-- project.py           # Project idea generator
+|   +-- chat.py              # Free chat, topic routing, help
+|
++-- whatsapp/
+|   +-- handler.py           # Thin message router (~130 lines)
+|   +-- sender.py            # WhatsApp API message sender
+|   +-- parser.py            # Webhook payload parser
+|
++-- utils/
+|   +-- cleaner.py           # Text cleaning utilities
+|
++-- tests/
+    +-- test_parsers.py      # Quiz, flashcard, message parser tests
+    +-- test_session.py      # Session management & rate limiter tests
