@@ -97,5 +97,11 @@ Hansida/
 pytest tests/ -v
 ```
 
+## RAG PIPELINE 
+```
+Embed query → search ChromaDB using cosine similarity 
+→ retrieve top-k chunks → send (query + chunks) to LLM → get answer
+```
+
 ## 📜 License
 MIT
