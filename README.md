@@ -1,6 +1,6 @@
 # 📚 Hansida — WhatsApp AI Study Assistant
 
-An always-ready **WhatsApp AI study mentor** built with **FastAPI**, **Groq (`llama-3.3-70b-versatile` + Whisper voice transcription)**, **Gemini (`gemini-2.5-flash` fallback & image vision)**, and **ChromaDB (ONNX `all-MiniLM-L6-v2`)**.
+An always-ready **WhatsApp AI study mentor** built with **FastAPI**, **Groq (`openai/gpt-oss-120b` + Whisper voice transcription)**, **Gemini (`gemini-3.5-flash-lite` / `gemini-3.1-flash-lite` fallback & image vision)**, and **ChromaDB (ONNX `all-MiniLM-L6-v2`)**.
 
 ## Features
 

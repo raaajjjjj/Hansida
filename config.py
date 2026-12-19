@@ -16,9 +16,10 @@ APP_SECRET = os.getenv("APP_SECRET", "")
 GRAPH_API_VERSION = os.getenv("GRAPH_API_VERSION", "v21.0")
 
 # ── LLM Settings ──────────────────────────────────────────
-GROQ_MODEL_NAME = os.getenv("GROQ_MODEL_NAME", "llama-3.3-70b-versatile")
+GROQ_MODEL_NAME = os.getenv("GROQ_MODEL_NAME", "openai/gpt-oss-120b")
 GROQ_WHISPER_MODEL = os.getenv("GROQ_WHISPER_MODEL", "whisper-large-v3-turbo")
-GEMINI_MODEL_NAME = os.getenv("GEMINI_MODEL_NAME", "gemini-2.5-flash")
+GEMINI_MODEL_NAME = os.getenv("GEMINI_MODEL_NAME", "gemini-3.5-flash-lite")
+GEMINI_FALLBACK_MODEL = os.getenv("GEMINI_FALLBACK_MODEL", "gemini-3.1-flash-lite")
 MAX_TOKENS = int(os.getenv("MAX_TOKENS", "1800"))
 TEMPERATURE = float(os.getenv("TEMPERATURE", "0.6"))
 

@@ -10,6 +10,7 @@ from groq import Groq
 
 from config import (
     GEMINI_API_KEY,
+    GEMINI_FALLBACK_MODEL,
     GEMINI_MODEL_NAME,
     GROQ_API_KEY,
     GROQ_MODEL_NAME,
@@ -134,28 +135,35 @@ def _gemini_response(
     elif prompt:
         content_parts.append(prompt)
 
-    try:
-        print(f"[LLM] Sending to Gemini ({GEMINI_MODEL_NAME}, user={user_id})...")
-        response = client.models.generate_content(
-            model=GEMINI_MODEL_NAME,
-            contents=content_parts,
-            config=types.GenerateContentConfig(
-                system_instruction=STUDY_ASSISTANT_PROMPT,
-                temperature=TEMPERATURE,
-                max_output_tokens=MAX_TOKENS,
-            ),
-        )
-        reply = (response.text or "").strip()
-        if not reply:
-            return "Sorry, I received an empty response. Please try rephrasing."
-        if save_history:
-            append_chat_turn(user_id, prompt, reply)
-        print(f"[LLM] Gemini response received ({len(reply)} chars)")
-        return reply
-    except Exception as e:
-        print(f"[LLM] Gemini failed: {e}")
+    last_err = None
+    for model_name in [GEMINI_MODEL_NAME, GEMINI_FALLBACK_MODEL]:
+        if not model_name:
+            continue
+        try:
+            print(f"[LLM] Sending to Gemini ({model_name}, user={user_id})...")
+            response = client.models.generate_content(
+                model=model_name,
+                contents=content_parts,
+                config=types.GenerateContentConfig(
+                    system_instruction=STUDY_ASSISTANT_PROMPT,
+                    temperature=TEMPERATURE,
+                    max_output_tokens=MAX_TOKENS,
+                ),
+            )
+            reply = (response.text or "").strip()
+            if not reply:
+                continue
+            if save_history:
+                append_chat_turn(user_id, prompt, reply)
+            print(f"[LLM] Gemini response received ({len(reply)} chars)")
+            return reply
+        except Exception as e:
+            last_err = e
+            print(f"[LLM] Gemini ({model_name}) failed: {e}")
+
+    if last_err is not None:
         traceback.print_exc()
-        return "Sorry, I ran into an error reaching the AI model. Please try again in a moment."
+    return "Sorry, I ran into an error reaching the AI model. Please try again in a moment."
 
 
 def transcribe_audio(file_path: str) -> str | None:
