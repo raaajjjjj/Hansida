@@ -110,6 +110,8 @@ def _new_session(phone: str) -> dict:
         "waiting_for": None,
         "current_topic": None,
         "chat_history": [],
+        "tasks": [],
+        "last_build_spec": None,
         "context": {},
     }
 
@@ -162,6 +164,38 @@ def append_chat_turn(phone: str, user_msg: str, assistant_msg: str, max_turns: i
 
 def clear_chat_history(phone: str) -> None:
     update_session(phone, chat_history=[])
+
+
+def get_tasks(phone: str) -> list[dict]:
+    return list(get_session(phone).get("tasks", []))
+
+
+def set_tasks(phone: str, items: list[str]) -> list[dict]:
+    tasks = [{"text": item.strip(), "done": False} for item in items if item.strip()]
+    update_session(phone, tasks=tasks[:15])
+    return tasks[:15]
+
+
+def add_task(phone: str, item: str) -> list[dict]:
+    tasks = get_tasks(phone)
+    if item.strip():
+        tasks.append({"text": item.strip(), "done": False})
+    update_session(phone, tasks=tasks[:15])
+    return tasks[:15]
+
+
+def mark_task_done(phone: str, index_1based: int) -> tuple[bool, list[dict]]:
+    tasks = get_tasks(phone)
+    idx = index_1based - 1
+    if 0 <= idx < len(tasks):
+        tasks[idx]["done"] = True
+        update_session(phone, tasks=tasks)
+        return True, tasks
+    return False, tasks
+
+
+def clear_tasks(phone: str) -> None:
+    update_session(phone, tasks=[])
 
 
 def reset_quiz(phone: str) -> None:

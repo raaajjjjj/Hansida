@@ -1,27 +1,34 @@
-"""Main WhatsApp message router supporting text, docs, images, voice notes, and menus."""
+"""Main WhatsApp message router with tools, slash shortcuts, and interactive buttons."""
 
 import asyncio
 import os
+import re
 
 from core.document import process_document
 from core.embeddings import delete_document, get_filename, has_document, store_document_async
 from core.llm import get_response_async, reset_chat, transcribe_audio_async
 from core.session import (
     clear_document_state,
+    clear_tasks,
     get_mode,
+    get_session,
     is_flashcard_active,
     is_quiz_active,
     mark_message_seen,
+    mark_task_done,
     reset_flashcards,
     reset_quiz,
     reset_session,
     update_session,
 )
+from core.tools import safe_calculate
+from features.builder import start_build
 from features.chat import handle_chat, send_help
 from features.flashcard import handle_flashcard_nav, start_flashcards
-from features.planner import start_plan
+from features.planner import handle_task_command, send_tasks_view, start_plan
 from features.project import start_project
 from features.quiz import handle_quiz_answer, start_quiz
+from features.research import start_research
 from features.revision import start_revision
 from features.teach import start_teach
 from whatsapp.parser import parse_message
@@ -49,7 +56,6 @@ async def handle_message(data: dict) -> None:
     text = msg["text"] or ""
     list_id = msg["list_id"]
     btn_id = msg["button_id"]
-
     lower = text.lower().strip()
 
     if lower in ("cancel", "stop") and (is_quiz_active(phone) or is_flashcard_active(phone)):
@@ -67,38 +73,75 @@ async def handle_message(data: dict) -> None:
         return
 
     if list_id or btn_id:
-        await handle_menu_choice(phone, list_id or btn_id)
+        await handle_interactive_choice(phone, list_id or btn_id)
         return
 
-    if lower in ("hi", "hello", "hey", "start", "menu"):
+    if lower in ("hi", "hello", "hey", "start", "menu", "/menu"):
         doc_flag = has_document(phone)
         send_welcome(phone, doc_flag, get_filename(phone) if doc_flag else None)
         return
 
-    if lower in ("reset", "clear", "restart"):
+    if lower in ("reset", "clear", "restart", "/reset"):
         reset_session(phone)
         reset_chat(phone)
         delete_document(phone)
-        send_text(phone, "🔄 Session and document cleared! Send *menu* to start fresh.")
+        send_text(phone, "🔄 Session, tasks, and document cleared! Send *menu* to start fresh.")
         return
 
-    if lower == "cleardoc":
+    if lower in ("cleardoc", "/cleardoc"):
         delete_document(phone)
         clear_document_state(phone)
         send_text(phone, "🗑️ Uploaded document removed. Ask anything or upload a new file!")
         return
 
-    if lower == "status":
+    if lower in ("status", "/status"):
         doc_flag = has_document(phone)
         doc_name = get_filename(phone) if doc_flag else "None"
+        n_tasks = len(get_session(phone).get("tasks", []))
         send_text(
             phone,
-            f"📊 *Session Status*\n• Mode: *{get_mode(phone)}*\n• Document: *{doc_name}*",
+            f"📊 *Session Status*\n• Mode: *{get_mode(phone)}*\n• Document: *{doc_name}*\n• Saved Tasks: *{n_tasks}*",
         )
         return
 
-    if lower == "help":
+    if lower in ("help", "/help"):
         send_help(phone)
+        return
+
+    if handle_task_command(phone, text):
+        return
+
+    # ── Slash command shortcuts ───────────────────────────
+    if lower.startswith("/calc "):
+        expr = text.split(" ", 1)[1]
+        val = safe_calculate(expr)
+        if val is not None:
+            send_text(phone, f"🧮 `{expr.strip()}` = *{val}*")
+        else:
+            send_text(phone, "❌ Could not evaluate expression. Example: */calc sqrt(144) + comb(6,2)*")
+        return
+
+    if lower == "/research" or lower.startswith("/research "):
+        arg = text.split(" ", 1)[1] if " " in text else None
+        await start_research(phone, arg)
+        return
+
+    if lower == "/build" or lower.startswith("/build "):
+        arg = text.split(" ", 1)[1] if " " in text else None
+        await start_build(phone, arg)
+        return
+
+    if lower == "/plan" or lower.startswith("/plan "):
+        arg = text.split(" ", 1)[1] if " " in text else None
+        await start_plan(phone, arg)
+        return
+
+    if lower in ("/quiz", "quiz"):
+        await start_quiz(phone)
+        return
+
+    if lower in ("/cards", "/flashcards"):
+        await start_flashcards(phone)
         return
 
     await handle_chat(phone, text)
@@ -146,9 +189,47 @@ async def handle_file(phone: str, msg: dict) -> None:
         send_text(phone, f"❌ Error processing file: {e}")
 
 
-async def handle_menu_choice(phone: str, choice: str) -> None:
+async def handle_interactive_choice(phone: str, choice: str) -> None:
     choice = choice.lower().strip()
-    if choice == "quiz":
+
+    if choice == "btn_main_menu":
+        doc_flag = has_document(phone)
+        send_welcome(phone, doc_flag, get_filename(phone) if doc_flag else None)
+        return
+    if choice == "btn_quiz_topic":
+        await start_quiz(phone)
+        return
+    if choice == "btn_flash_topic":
+        await start_flashcards(phone)
+        return
+    if choice == "btn_plan_topic":
+        await start_plan(phone)
+        return
+    if choice == "btn_build_code":
+        await start_build(phone, follow_up_kind="code")
+        return
+    if choice == "btn_build_tests":
+        await start_build(phone, follow_up_kind="tests")
+        return
+    if choice == "btn_clear_tasks":
+        clear_tasks(phone)
+        send_text(phone, "🗑️ Checklist cleared.")
+        return
+
+    done_btn = re.match(r"^btn_done_(\d+)$", choice)
+    if done_btn:
+        idx = int(done_btn.group(1))
+        ok, _ = mark_task_done(phone, idx)
+        if ok:
+            send_text(phone, f"🎉 Task #{idx} marked done!")
+        send_tasks_view(phone)
+        return
+
+    if choice == "research":
+        await start_research(phone)
+    elif choice == "build":
+        await start_build(phone)
+    elif choice == "quiz":
         await start_quiz(phone)
     elif choice == "flashcard":
         await start_flashcards(phone)

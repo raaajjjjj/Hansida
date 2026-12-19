@@ -39,6 +39,8 @@ class BotMode(str, Enum):
     TEACH = "teach"
     PROJECT = "project"
     PLAN = "plan"
+    RESEARCH = "research"
+    BUILD = "build"
 
 
 class WaitingFor(str, Enum):
@@ -46,6 +48,8 @@ class WaitingFor(str, Enum):
     FLASHCARD_TOPIC = "flashcard_topic"
     REVISION_TOPIC = "revision_topic"
     PLAN_TOPIC = "plan_topic"
+    RESEARCH_TOPIC = "research_topic"
+    BUILD_SPEC = "build_spec"
 
 
 STUDY_ASSISTANT_PROMPT = """You are Hansida, a sharp, warm WhatsApp AI study mentor for school and university students.

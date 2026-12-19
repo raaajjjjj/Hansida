@@ -6,12 +6,15 @@ An always-ready **WhatsApp AI study mentor** built with **FastAPI**, **Groq (`ll
 
 - **Document RAG:** Upload `PDF` (with Tesseract OCR fallback), `DOCX`, `PPTX`, `CSV`, `XLSX`, `TXT`, `JSON`, or images and ask grounded questions with excerpt citations (`[Excerpt #N]`).
 - **Voice Notes:** Send WhatsApp voice messages—automatically transcribed via Groq Whisper (`whisper-large-v3-turbo`) and routed into active study modes.
+- **Live Academic Research (`/research`):** Searches **arXiv**, **OpenAlex**, and **Wikipedia** in real time for verified papers, citations, and clickable links with interactive follow-up buttons.
+- **Build & Debug Assistant (`/build`):** Scaffolds clean architectures, starter code, and test plans, or debugs pasted tracebacks with 1-tap *Starter Code* / *Test Plan* buttons.
+- **Planner & Persistent Checklist (`/plan`, `/tasks`, `/done N`):** Builds realistic study/project roadmaps and saves interactive milestone checklists in SQLite.
+- **Safe Math Evaluator (`/calc`):** Exact AST-validated calculator (`sqrt`, `comb`, `perm`, `log`, trigonometry) without arbitrary code execution.
 - **Interactive Study Modes:**
   - 📝 **Quiz Me:** 5 conceptual MCQs with interactive option selector, instant explanations, and score tracking.
   - 🃏 **Flashcards:** 8 active-recall cards with memory hooks and button navigation.
   - ⚡ **Quick Revision:** High-yield exam cheat sheet (takeaways, formulas, exam traps, 30-second recall checklist).
   - 🎓 **Teach Me:** Intuition-first explanation, concrete example, exam trap, and self-check prompt.
-  - 🗓️ **Study Plan:** Realistic day-by-day schedule tailored to your exam deadline.
   - 🚀 **Project Ideas:** Practical, resume-ready build ideas.
 - **Production Reliability:** Immediate `200 OK` webhook acknowledgment with background task execution, SQLite-backed `msg_id` deduplication, persistent multi-turn chat memory, Meta `X-Hub-Signature-256` verification, and WhatsApp-native Markdown formatting + message chunking.
 
