@@ -13,8 +13,9 @@ groq>=0.15.0
 google-genai>=1.0.0
 
 # ── Vector Store & Lightweight ONNX Embeddings ───────────
-chromadb>=0.6.0
+chromadb>=1.5.8,<2.0.0
 onnxruntime>=1.19.0
+tokenizers>=0.20.0,<1.0.0
 langchain-text-splitters>=0.3.0
 
 # ── Document Processing ──────────────────────────────────
