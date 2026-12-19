@@ -176,8 +176,48 @@ async def status_page():
   <span class="pill">● ONLINE · Uptime {uptime_min}m</span>
   <h1>Hansida Study Assistant</h1>
   <p>WhatsApp RAG &amp; active-recall tutor powered by <code>{GROQ_MODEL_NAME}</code> + <code>{GEMINI_MODEL_NAME}</code> and ONNX ChromaDB.</p>
-  <p>Webhook: <code>/webhook</code> · Health JSON: <code>/health</code></p>
+  <p>Webhook: <code>/webhook</code> &middot; Health JSON: <code>/health</code> &middot; <a href="/privacy" style="color:#7dd3fc">Privacy Policy</a></p>
 </div></body></html>"""
+
+
+@app.get("/privacy", response_class=HTMLResponse)
+async def privacy_policy():
+    return """<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Privacy Policy — Hansida Study Assistant</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 720px; margin: 40px auto; padding: 0 20px; color: #1e293b; line-height: 1.6; }
+  h1 { color: #0f172a; } h2 { margin-top: 24px; color: #1e3a8a; font-size: 18px; }
+</style></head>
+<body>
+  <h1>Privacy Policy — Hansida WhatsApp Study Assistant</h1>
+  <p><strong>Effective Date:</strong> December 19, 2026 &middot; <strong>Contact:</strong> raj00.mkv@gmail.com</p>
+  <h2>1. Information Processed</h2>
+  <p>Hansida processes your WhatsApp phone number (as a session key), messages, voice notes, images, and study documents you voluntarily send to the bot in order to generate study responses, quizzes, flashcards, and summaries.</p>
+  <h2>2. Third-Party AI Processing</h2>
+  <p>To answer your study queries, text excerpts, images, and audio are sent to configured inference providers (Groq and Google Gemini) and Meta's WhatsApp Cloud API solely to deliver replies back to you.</p>
+  <h2>3. Retention &amp; Deletion</h2>
+  <p>Uploaded temporary media files are automatically deleted within 1 hour. Session state and indexed document chunks expire automatically after inactivity, or can be deleted immediately at any time by sending <code>reset</code> or <code>cleardoc</code> on WhatsApp, or by emailing <a href="mailto:raj00.mkv@gmail.com">raj00.mkv@gmail.com</a>.</p>
+</body></html>"""
+
+
+@app.get("/data-deletion", response_class=HTMLResponse)
+async def data_deletion():
+    return """<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>User Data Deletion — Hansida</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 720px; margin: 40px auto; padding: 0 20px; color: #1e293b; line-height: 1.6; }
+  h1 { color: #0f172a; } code { background: #f1f5f9; padding: 2px 6px; border-radius: 4px; }
+</style></head>
+<body>
+  <h1>User Data Deletion Instructions — Hansida</h1>
+  <p>You can delete all your stored data immediately in either of two ways:</p>
+  <ol>
+    <li><strong>Inside WhatsApp:</strong> Send <code>cleardoc</code> to erase your indexed document chunks, or send <code>reset</code> to wipe your entire session, chat history, and uploaded document data immediately.</li>
+    <li><strong>By Email:</strong> Send a deletion request with your WhatsApp phone number to <a href="mailto:raj00.mkv@gmail.com">raj00.mkv@gmail.com</a> and we will purge all matching session records.</li>
+  </ol>
+</body></html>"""
 
 
 def verify_signature(body: bytes, signature: str, secret: str) -> bool:

@@ -86,6 +86,14 @@ def test_fastapi_health_and_webhook_endpoints(monkeypatch):
     assert r_root.status_code == 200
     assert "Hansida Study Assistant" in r_root.text
 
+    r_priv = client.get("/privacy")
+    assert r_priv.status_code == 200
+    assert "Privacy Policy" in r_priv.text
+
+    r_del = client.get("/data-deletion")
+    assert r_del.status_code == 200
+    assert "User Data Deletion" in r_del.text
+
     r_verify = client.get("/webhook?hub.mode=subscribe&hub.verify_token=secret_verify&hub.challenge=9876")
     assert r_verify.status_code == 200
     assert r_verify.text == "9876"
