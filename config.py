@@ -15,13 +15,30 @@ VERIFY_TOKEN = os.getenv("VERIFY_TOKEN", "my_verify_token")
 APP_SECRET = os.getenv("APP_SECRET", "")
 GRAPH_API_VERSION = os.getenv("GRAPH_API_VERSION", "v21.0")
 
-# ── LLM Settings ──────────────────────────────────────────
+# ── LLM Settings & Task Routing ───────────────────────────
 GROQ_MODEL_NAME = os.getenv("GROQ_MODEL_NAME", "openai/gpt-oss-120b")
 GROQ_WHISPER_MODEL = os.getenv("GROQ_WHISPER_MODEL", "whisper-large-v3-turbo")
-GEMINI_MODEL_NAME = os.getenv("GEMINI_MODEL_NAME", "gemini-3.5-flash-lite")
+GROQ_WHISPER_FALLBACK = os.getenv("GROQ_WHISPER_FALLBACK", "whisper-large-v3")
+GEMINI_MODEL_NAME = os.getenv("GEMINI_MODEL_NAME", "gemini-3.6-flash")
+GEMINI_FAST_MODEL = os.getenv("GEMINI_FAST_MODEL", "gemini-3.5-flash-lite")
 GEMINI_FALLBACK_MODEL = os.getenv("GEMINI_FALLBACK_MODEL", "gemini-3.1-flash-lite")
 MAX_TOKENS = int(os.getenv("MAX_TOKENS", "1800"))
 TEMPERATURE = float(os.getenv("TEMPERATURE", "0.6"))
+
+# Ordered (provider, model_id) fallback chains verified live per task type
+TASK_ROUTES: dict[str, list[tuple[str, str]]] = {
+    "build": [("groq", GROQ_MODEL_NAME), ("gemini", GEMINI_MODEL_NAME), ("gemini", GEMINI_FAST_MODEL)],
+    "plan": [("groq", GROQ_MODEL_NAME), ("gemini", GEMINI_MODEL_NAME), ("gemini", GEMINI_FAST_MODEL)],
+    "project": [("groq", GROQ_MODEL_NAME), ("gemini", GEMINI_MODEL_NAME), ("gemini", GEMINI_FAST_MODEL)],
+    "research": [("gemini", GEMINI_MODEL_NAME), ("groq", GROQ_MODEL_NAME), ("gemini", GEMINI_FAST_MODEL)],
+    "teach": [("gemini", GEMINI_MODEL_NAME), ("groq", GROQ_MODEL_NAME), ("gemini", GEMINI_FAST_MODEL)],
+    "rag": [("gemini", GEMINI_MODEL_NAME), ("groq", GROQ_MODEL_NAME), ("gemini", GEMINI_FAST_MODEL)],
+    "quiz": [("gemini", GEMINI_FAST_MODEL), ("gemini", GEMINI_FALLBACK_MODEL), ("groq", GROQ_MODEL_NAME)],
+    "flashcard": [("gemini", GEMINI_FAST_MODEL), ("gemini", GEMINI_FALLBACK_MODEL), ("groq", GROQ_MODEL_NAME)],
+    "revision": [("gemini", GEMINI_FAST_MODEL), ("gemini", GEMINI_FALLBACK_MODEL), ("groq", GROQ_MODEL_NAME)],
+    "vision": [("gemini", GEMINI_MODEL_NAME), ("gemini", GEMINI_FAST_MODEL), ("gemini", GEMINI_FALLBACK_MODEL)],
+    "chat": [("groq", GROQ_MODEL_NAME), ("gemini", GEMINI_FAST_MODEL), ("gemini", GEMINI_FALLBACK_MODEL)],
+}
 
 # ── Rate Limiting & Storage ───────────────────────────────
 RATE_LIMIT_MAX_MESSAGES = int(os.getenv("RATE_LIMIT_MAX_MESSAGES", "20"))

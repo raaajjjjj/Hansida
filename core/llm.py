@@ -1,4 +1,4 @@
-"""Dual-LLM client (Groq + Gemini) with lazy init, SQLite history, and Whisper transcription."""
+"""Task-routed Dual-LLM client (Groq + Gemini) with SQLite history and Whisper transcription."""
 
 import asyncio
 import os
@@ -10,13 +10,12 @@ from groq import Groq
 
 from config import (
     GEMINI_API_KEY,
-    GEMINI_FALLBACK_MODEL,
-    GEMINI_MODEL_NAME,
     GROQ_API_KEY,
-    GROQ_MODEL_NAME,
+    GROQ_WHISPER_FALLBACK,
     GROQ_WHISPER_MODEL,
     MAX_TOKENS,
     STUDY_ASSISTANT_PROMPT,
+    TASK_ROUTES,
     TEMPERATURE,
 )
 from core.session import append_chat_turn, clear_chat_history, get_chat_history
@@ -45,25 +44,41 @@ def _get_gemini() -> genai.Client | None:
     return _gemini_client
 
 
+def get_route_for_task(task: str, has_file: bool = False) -> list[tuple[str, str]]:
+    """Return ordered (provider, model_id) candidates for a given task."""
+    if has_file:
+        return TASK_ROUTES["vision"]
+    return TASK_ROUTES.get(task, TASK_ROUTES["chat"])
+
+
 def get_response(
     prompt: str,
     user_id: str,
     file_path: str | None = None,
     save_history: bool = True,
+    task: str = "chat",
 ) -> str:
-    """Call Gemini directly for multimodal files; otherwise try Groq then fallback to Gemini."""
-    if file_path and os.path.exists(file_path):
-        return _gemini_response(prompt, user_id, file_path=file_path, save_history=save_history)
+    """Execute prompt along the task's ordered provider/model fallback chain."""
+    has_file = bool(file_path and os.path.exists(file_path))
+    route = get_route_for_task(task, has_file=has_file)
 
-    if _get_groq() is not None:
-        reply = _groq_response(prompt, user_id, save_history=save_history)
-        if reply is not None:
-            return reply
+    for provider, model_id in route:
+        if provider == "groq" and not has_file:
+            reply = _groq_response(prompt, user_id, model_id=model_id, save_history=save_history)
+            if reply:
+                return reply
+        elif provider == "gemini":
+            reply = _gemini_response(
+                prompt,
+                user_id,
+                model_id=model_id,
+                file_path=file_path if has_file else None,
+                save_history=save_history,
+            )
+            if reply:
+                return reply
 
-    if _get_gemini() is not None:
-        return _gemini_response(prompt, user_id, file_path=None, save_history=save_history)
-
-    return "Sorry, no AI provider is configured right now. Please check API keys."
+    return "Sorry, I ran into an error reaching the AI model. Please try again in a moment."
 
 
 async def get_response_async(
@@ -71,11 +86,17 @@ async def get_response_async(
     user_id: str,
     file_path: str | None = None,
     save_history: bool = True,
+    task: str = "chat",
 ) -> str:
-    return await asyncio.to_thread(get_response, prompt, user_id, file_path, save_history)
+    return await asyncio.to_thread(get_response, prompt, user_id, file_path, save_history, task)
 
 
-def _groq_response(prompt: str, user_id: str, save_history: bool = True) -> str | None:
+def _groq_response(
+    prompt: str,
+    user_id: str,
+    model_id: str,
+    save_history: bool = True,
+) -> str | None:
     client = _get_groq()
     if client is None:
         return None
@@ -86,9 +107,9 @@ def _groq_response(prompt: str, user_id: str, save_history: bool = True) -> str 
     messages.append({"role": "user", "content": prompt})
 
     try:
-        print(f"[LLM] Sending to Groq ({GROQ_MODEL_NAME}, user={user_id})...")
+        print(f"[LLM] Groq ({model_id}, user={user_id})...")
         response = client.chat.completions.create(
-            model=GROQ_MODEL_NAME,
+            model=model_id,
             messages=messages,
             max_tokens=MAX_TOKENS,
             temperature=TEMPERATURE,
@@ -98,22 +119,23 @@ def _groq_response(prompt: str, user_id: str, save_history: bool = True) -> str 
             return None
         if save_history:
             append_chat_turn(user_id, prompt, reply)
-        print(f"[LLM] Groq response received ({len(reply)} chars)")
+        print(f"[LLM] Groq reply ({len(reply)} chars)")
         return reply
     except Exception as e:
-        print(f"[LLM] Groq failed: {e} -> falling back to Gemini...")
+        print(f"[LLM] Groq ({model_id}) failed: {e}")
         return None
 
 
 def _gemini_response(
     prompt: str,
     user_id: str,
+    model_id: str,
     file_path: str | None = None,
     save_history: bool = True,
-) -> str:
+) -> str | None:
     client = _get_gemini()
     if client is None:
-        return "Sorry, Gemini is not configured. Please try again later."
+        return None
 
     content_parts: list = []
     if file_path and os.path.exists(file_path):
@@ -123,7 +145,7 @@ def _gemini_response(
             content_parts.append(uploaded)
         except Exception as e:
             print(f"[LLM] File upload failed: {e}")
-            return f"Sorry, I couldn't read that image/file: {e}"
+            return None
 
     history = get_chat_history(user_id) if (save_history and not file_path) else []
     if history:
@@ -135,54 +157,49 @@ def _gemini_response(
     elif prompt:
         content_parts.append(prompt)
 
-    last_err = None
-    for model_name in [GEMINI_MODEL_NAME, GEMINI_FALLBACK_MODEL]:
-        if not model_name:
-            continue
-        try:
-            print(f"[LLM] Sending to Gemini ({model_name}, user={user_id})...")
-            response = client.models.generate_content(
-                model=model_name,
-                contents=content_parts,
-                config=types.GenerateContentConfig(
-                    system_instruction=STUDY_ASSISTANT_PROMPT,
-                    temperature=TEMPERATURE,
-                    max_output_tokens=MAX_TOKENS,
-                ),
-            )
-            reply = (response.text or "").strip()
-            if not reply:
-                continue
-            if save_history:
-                append_chat_turn(user_id, prompt, reply)
-            print(f"[LLM] Gemini response received ({len(reply)} chars)")
-            return reply
-        except Exception as e:
-            last_err = e
-            print(f"[LLM] Gemini ({model_name}) failed: {e}")
-
-    if last_err is not None:
+    try:
+        print(f"[LLM] Gemini ({model_id}, user={user_id})...")
+        response = client.models.generate_content(
+            model=model_id,
+            contents=content_parts,
+            config=types.GenerateContentConfig(
+                system_instruction=STUDY_ASSISTANT_PROMPT,
+                temperature=TEMPERATURE,
+                max_output_tokens=MAX_TOKENS,
+            ),
+        )
+        reply = (response.text or "").strip()
+        if not reply:
+            return None
+        if save_history:
+            append_chat_turn(user_id, prompt, reply)
+        print(f"[LLM] Gemini reply ({len(reply)} chars)")
+        return reply
+    except Exception as e:
+        print(f"[LLM] Gemini ({model_id}) failed: {e}")
         traceback.print_exc()
-    return "Sorry, I ran into an error reaching the AI model. Please try again in a moment."
+        return None
 
 
 def transcribe_audio(file_path: str) -> str | None:
-    """Transcribe a WhatsApp voice note using Groq Whisper."""
+    """Transcribe a WhatsApp voice note using Groq Whisper with fallback."""
     client = _get_groq()
     if client is None or not os.path.exists(file_path):
         return None
-    try:
-        with open(file_path, "rb") as audio_file:
-            transcript = client.audio.transcriptions.create(
-                file=(os.path.basename(file_path), audio_file.read()),
-                model=GROQ_WHISPER_MODEL,
-                response_format="text",
-            )
-        text = transcript.strip() if isinstance(transcript, str) else getattr(transcript, "text", "").strip()
-        return text or None
-    except Exception as e:
-        print(f"[LLM] Audio transcription failed: {e}")
-        return None
+    for whisper_model in [GROQ_WHISPER_MODEL, GROQ_WHISPER_FALLBACK]:
+        try:
+            with open(file_path, "rb") as audio_file:
+                transcript = client.audio.transcriptions.create(
+                    file=(os.path.basename(file_path), audio_file.read()),
+                    model=whisper_model,
+                    response_format="text",
+                )
+            text = transcript.strip() if isinstance(transcript, str) else getattr(transcript, "text", "").strip()
+            if text:
+                return text
+        except Exception as e:
+            print(f"[LLM] Whisper ({whisper_model}) failed: {e}")
+    return None
 
 
 async def transcribe_audio_async(file_path: str) -> str | None:

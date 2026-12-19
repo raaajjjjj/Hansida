@@ -44,6 +44,7 @@ async def start_research(phone: str, query: str | None = None) -> None:
             f"Provide a structured research overview on: {topic}. Be honest about any uncertainty and avoid inventing DOIs.",
             phone,
             save_history=True,
+            task="research",
         )
         send_text(phone, fallback)
         return
@@ -58,7 +59,7 @@ async def start_research(phone: str, query: str | None = None) -> None:
         "3. End with *3. Open Research Angles / Next Experiment* (2 bullets)."
     )
 
-    brief = await get_response_async(prompt, phone, save_history=True)
+    brief = await get_response_async(prompt, phone, save_history=True, task="research")
     send_text(phone, f"🔬 *Research Brief: {topic}*\n\n{brief}")
     send_buttons(
         phone,

@@ -46,7 +46,7 @@ async def start_build(phone: str, spec: str | None = None, follow_up_kind: str |
             "*4. First Working Milestone* (what to verify in 15 minutes)"
         )
 
-    reply = await get_response_async(prompt, phone, save_history=True)
+    reply = await get_response_async(prompt, phone, save_history=True, task="build")
     send_text(phone, f"🛠️ *Build Assistant*\n\n{reply}")
     send_buttons(
         phone,

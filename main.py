@@ -18,10 +18,12 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from config import (
     APP_SECRET,
     DATA_DIR,
+    GEMINI_FAST_MODEL,
     GEMINI_MODEL_NAME,
     GROQ_MODEL_NAME,
     RATE_LIMIT_MAX_MESSAGES,
     RATE_LIMIT_WINDOW_SECONDS,
+    TASK_ROUTES,
     TEMP_CLEANUP_INTERVAL,
     TEMP_FILE_MAX_AGE,
     VERIFY_TOKEN,
@@ -154,7 +156,12 @@ async def health_json():
         "groq_configured": bool(os.getenv("GROQ_API_KEY")),
         "gemini_configured": bool(os.getenv("GEMINI_API_KEY")),
         "whatsapp_configured": bool(os.getenv("WHATSAPP_TOKEN") and os.getenv("PHONE_NUMBER_ID")),
-        "models": {"primary": GROQ_MODEL_NAME, "fallback": GEMINI_MODEL_NAME},
+        "models": {
+            "groq_reasoning": GROQ_MODEL_NAME,
+            "gemini_primary": GEMINI_MODEL_NAME,
+            "gemini_fast": GEMINI_FAST_MODEL,
+        },
+        "task_routes": {k: [f"{p}:{m}" for p, m in v] for k, v in TASK_ROUTES.items()},
     }
 
 

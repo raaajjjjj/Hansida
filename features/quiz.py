@@ -51,7 +51,7 @@ async def start_quiz(phone: str) -> None:
         "EXPLANATION: [1-2 sentence explanation of why the answer is right]\n"
     )
 
-    raw = await get_response_async(prompt, phone, save_history=False)
+    raw = await get_response_async(prompt, phone, save_history=False, task="quiz")
     questions = parse_quiz(raw)
 
     if not questions:

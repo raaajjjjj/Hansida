@@ -108,7 +108,8 @@ async def handle_chat(phone: str, text: str) -> None:
     else:
         prompt = text
 
-    response = await get_response_async(prompt, phone)
+    task_name = "rag" if (has_doc and doc_text) else (mode if mode in ("teach", "project") else "chat")
+    response = await get_response_async(prompt, phone, task=task_name)
     send_text(phone, response)
 
     if mode == "teach":

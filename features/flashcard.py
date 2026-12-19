@@ -49,7 +49,7 @@ async def start_flashcards(phone: str) -> None:
         "BACK: ..."
     )
 
-    raw = await get_response_async(prompt, phone, save_history=False)
+    raw = await get_response_async(prompt, phone, save_history=False, task="flashcard")
     cards = parse_flashcards(raw)
 
     if not cards:

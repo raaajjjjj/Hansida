@@ -38,6 +38,6 @@ async def start_revision(phone: str) -> None:
         "*4. 30-Second Recall Checklist* (3 self-test prompts)"
     )
 
-    response = await get_response_async(prompt, phone, save_history=False)
+    response = await get_response_async(prompt, phone, save_history=False, task="revision")
     send_text(phone, f"⚡ *Revision Cheat Sheet*\n\n{response}")
     send_text(phone, "Send *quiz* to test yourself or *menu* for options.")

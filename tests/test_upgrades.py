@@ -19,6 +19,7 @@ from core.session import (
     reset_session,
     set_tasks,
 )
+from core.llm import get_route_for_task
 from core.tools import parse_arxiv_xml, safe_calculate
 from features.flashcard import parse_flashcards
 from features.planner import _split_checklist
@@ -154,3 +155,10 @@ def test_fastapi_health_and_webhook_endpoints(monkeypatch):
 
     r_bad = client.get("/webhook?hub.mode=subscribe&hub.verify_token=wrong&hub.challenge=9876")
     assert r_bad.status_code == 403
+
+
+def test_task_based_model_routing():
+    assert get_route_for_task("build")[0] == ("groq", "openai/gpt-oss-120b")
+    assert get_route_for_task("research")[0] == ("gemini", "gemini-3.6-flash")
+    assert get_route_for_task("quiz")[0] == ("gemini", "gemini-3.5-flash-lite")
+    assert get_route_for_task("chat", has_file=True)[0][0] == "gemini"

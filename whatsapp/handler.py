@@ -164,7 +164,7 @@ async def handle_file(phone: str, msg: dict) -> None:
     if mime.startswith("image/"):
         send_text(phone, "🖼️ Reading your image...")
         caption = msg.get("text") or "Explain the concepts, equations, or questions in this image clearly."
-        response = await get_response_async(caption, phone, file_path)
+        response = await get_response_async(caption, phone, file_path, task="vision")
         send_text(phone, response)
         return
 

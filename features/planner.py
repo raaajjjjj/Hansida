@@ -51,7 +51,7 @@ async def start_plan(phone: str, topic_override: str | None = None) -> None:
         "- [short milestone 2]"
     )
 
-    response = await get_response_async(prompt, phone, save_history=False)
+    response = await get_response_async(prompt, phone, save_history=False, task="plan")
     schedule_text, checklist_items = _split_checklist(response)
     if checklist_items:
         set_tasks(phone, checklist_items)
