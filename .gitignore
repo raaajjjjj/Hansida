@@ -1,6 +1,7 @@
 # Environment & Secrets
 .env
 .env.*
+!.env.example
 
 # Python
 __pycache__/
@@ -25,6 +26,7 @@ ENV/
 # Project-specific
 chromadb/
 temp/
+data/
 ngrok.exe
 sessions.db
 core/test.pdf

@@ -1,0 +1,15 @@
+services:
+  hansida:
+    build: .
+    container_name: hansida-bot
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      - DATA_DIR=/app/data
+      - CHROMA_DB_PATH=/app/data/chromadb
+      - PORT=8000
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/app/data

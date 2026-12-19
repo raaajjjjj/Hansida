@@ -1,207 +1,212 @@
+"""WhatsApp Cloud API message sender with formatting, chunking, and retry."""
+
 import os
+import re
+import time
+
 import requests
-from dotenv import load_dotenv
 
-load_dotenv()
+from config import GRAPH_API_VERSION, PHONE_NUMBER_ID, WHATSAPP_TOKEN
 
-WHATSAPP_TOKEN   = os.getenv("WHATSAPP_TOKEN")
-PHONE_NUMBER_ID  = os.getenv("PHONE_NUMBER_ID")
-API_URL = f"https://graph.facebook.com/v19.0/{PHONE_NUMBER_ID}/messages"
-
-HEADERS = {
-    "Authorization": f"Bearer {WHATSAPP_TOKEN}",
-    "Content-Type":  "application/json"
-}
+MAX_WHATSAPP_CHARS = 3800
 
 
-# ── Send plain text ───────────────────────────────────────
-def send_text(to: str, message: str):
-    payload = {
-        "messaging_product": "whatsapp",
-        "to": to,
-        "type": "text",
-        "text": {"body": message}
-    }
-    return _send(payload)
+def format_for_whatsapp(text: str) -> str:
+    """Convert standard Markdown headings/bold into WhatsApp-native formatting."""
+    if not text:
+        return ""
+    lines = []
+    for line in text.splitlines():
+        heading = re.match(r"^\s{0,3}#{1,6}\s+(.+)$", line)
+        if heading:
+            lines.append(f"*{heading.group(1).strip()}*")
+            continue
+        bullet = re.match(r"^\s*[-*]\s+(.+)$", line)
+        if bullet:
+            line = f"• {bullet.group(1)}"
+        lines.append(line)
+    out = "\n".join(lines)
+    # **bold** -> *bold*
+    out = re.sub(r"\*\*(.+?)\*\*", r"*\1*", out)
+    # Remove any accidental [IMAGE: ...] placeholder tags
+    out = re.sub(r"\[IMAGE:[^\]]*\]", "", out).strip()
+    return out
 
 
-# ── Send image ────────────────────────────────────────────
-def send_image(to: str, image_path: str, caption: str = ""):
-    # First upload image to WhatsApp media
-    media_id = _upload_media(image_path)
-    if not media_id:
-        return send_text(to, "Failed to send image.")
+def chunk_message(text: str, limit: int = MAX_WHATSAPP_CHARS) -> list[str]:
+    """Split long replies cleanly on paragraph or newline boundaries."""
+    if len(text) <= limit:
+        return [text]
+    chunks: list[str] = []
+    remaining = text
+    while len(remaining) > limit:
+        split_at = remaining.rfind("\n\n", 0, limit)
+        if split_at < limit // 3:
+            split_at = remaining.rfind("\n", 0, limit)
+        if split_at < limit // 3:
+            split_at = remaining.rfind(" ", 0, limit)
+        if split_at <= 0:
+            split_at = limit
+        chunks.append(remaining[:split_at].strip())
+        remaining = remaining[split_at:].strip()
+    if remaining:
+        chunks.append(remaining)
+    return chunks
 
-    payload = {
-        "messaging_product": "whatsapp",
-        "to": to,
-        "type": "image",
-        "image": {
-            "id": media_id,
-            "caption": caption
+
+def _api_url() -> str:
+    pid = PHONE_NUMBER_ID or os.getenv("PHONE_NUMBER_ID", "")
+    return f"https://graph.facebook.com/{GRAPH_API_VERSION}/{pid}/messages"
+
+
+def _headers() -> dict[str, str]:
+    token = WHATSAPP_TOKEN or os.getenv("WHATSAPP_TOKEN", "")
+    return {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+
+
+def mark_as_read(message_id: str) -> None:
+    if not message_id or not (WHATSAPP_TOKEN or os.getenv("WHATSAPP_TOKEN")) or not (PHONE_NUMBER_ID or os.getenv("PHONE_NUMBER_ID")):
+        return
+    try:
+        requests.post(
+            _api_url(),
+            headers=_headers(),
+            json={"messaging_product": "whatsapp", "status": "read", "message_id": message_id},
+            timeout=5,
+        )
+    except Exception:
+        pass
+
+
+def send_text(to: str, message: str) -> bool:
+    formatted = format_for_whatsapp(message)
+    ok = True
+    for part in chunk_message(formatted):
+        payload = {
+            "messaging_product": "whatsapp",
+            "to": to,
+            "type": "text",
+            "text": {"body": part},
         }
-    }
-    return _send(payload)
+        ok = _send(payload) and ok
+    return ok
 
 
-# ── Send buttons (up to 3 options) ───────────────────────
-def send_buttons(to: str, body_text: str, buttons: list):
-    """
-    buttons = [
-        {"id": "A", "title": "Option A"},
-        {"id": "B", "title": "Option B"},
-    ]
-    """
+def send_buttons(to: str, body_text: str, buttons: list[dict]) -> bool:
     payload = {
         "messaging_product": "whatsapp",
         "to": to,
         "type": "interactive",
         "interactive": {
             "type": "button",
-            "body": {"text": body_text},
+            "body": {"text": format_for_whatsapp(body_text)[:1024]},
             "action": {
                 "buttons": [
                     {
                         "type": "reply",
-                        "reply": {
-                            "id":    btn["id"],
-                            "title": btn["title"][:20]  # max 20 chars
-                        }
+                        "reply": {"id": btn["id"], "title": btn["title"][:20]},
                     }
-                    for btn in buttons[:3]  # max 3 buttons
+                    for btn in buttons[:3]
                 ]
-            }
-        }
+            },
+        },
     }
     return _send(payload)
 
 
-# ── Send list (up to 10 options) ──────────────────────────
-def send_list(to: str, body_text: str, button_text: str, rows: list):
-    """
-    rows = [
-        {"id": "1", "title": "Option 1", "description": "..."},
-        {"id": "2", "title": "Option 2", "description": "..."},
-    ]
-    """
+def send_list(to: str, body_text: str, button_text: str, rows: list[dict]) -> bool:
     payload = {
         "messaging_product": "whatsapp",
         "to": to,
         "type": "interactive",
         "interactive": {
             "type": "list",
-            "body": {"text": body_text},
+            "body": {"text": format_for_whatsapp(body_text)[:1024]},
             "action": {
                 "button": button_text[:20],
-                "sections": [{
-                    "title": "Options",
-                    "rows": [
-                        {
-                            "id":          row["id"],
-                            "title":       row["title"][:24],
-                            "description": row.get("description", "")[:72]
-                        }
-                        for row in rows[:10]  # max 10 rows
-                    ]
-                }]
-            }
-        }
+                "sections": [
+                    {
+                        "title": "Options",
+                        "rows": [
+                            {
+                                "id": row["id"],
+                                "title": row["title"][:24],
+                                "description": row.get("description", "")[:72],
+                            }
+                            for row in rows[:10]
+                        ],
+                    }
+                ],
+            },
+        },
     }
     return _send(payload)
 
 
-# ── Send quiz question with options ──────────────────────
-def send_quiz_question(to: str, question: str, options: list, q_num: int, total: int):
-    """
-    options = ["option A text", "option B text", "option C text", "option D text"]
-    """
-    header = f"Question {q_num}/{total}"
-    body   = f"{header}\n\n{question}"
-
+def send_quiz_question(to: str, question: str, options: list[str], q_num: int, total: int) -> bool:
+    """Display full option text in body (list titles truncate at 24 chars) + A/B/C/D selector."""
+    option_lines = "\n".join(f"*{chr(65 + i)})* {opt}" for i, opt in enumerate(options))
+    body = f"📝 *Question {q_num}/{total}*\n\n{question}\n\n{option_lines}"
     rows = [
         {
-            "id":    chr(65 + i),        # A, B, C, D
-            "title": f"{chr(65+i)}) {options[i]}"
+            "id": chr(65 + i),
+            "title": f"Option {chr(65 + i)}",
+            "description": opt[:72],
         }
-        for i in range(len(options))
+        for i, opt in enumerate(options)
     ]
-
     return send_list(to, body, "Choose Answer", rows)
 
 
-# ── Send welcome menu ─────────────────────────────────────
-def send_welcome(to: str, has_doc: bool = False):
+def send_welcome(to: str, has_doc: bool = False, filename: str | None = None) -> bool:
     if has_doc:
+        doc_label = f" (*{filename}*)" if filename else ""
         body = (
-            "*Document received!*\n\n"
-            "What would you like to do with it?"
+            f"📚 *Hansida Study Mode*{doc_label}\n\n"
+            "Your document is indexed. Choose an action below, or simply type any question!"
         )
         rows = [
-            {"id": "quiz",      "title": "Take a Quiz",        "description": "MCQ quiz from your doc"},
-            {"id": "flashcard", "title": "Flashcards",          "description": "Visual flashcard cards"},
-            {"id": "revision",  "title": "Quick Revision",      "description": "Last minute summary"},
-            {"id": "teach",     "title": "Explain Topics",      "description": "Teach me this doc"},
-            {"id": "chat",      "title": "Chat with Doc",       "description": "Ask anything about it"},
+            {"id": "quiz", "title": "Take a Quiz", "description": "5 adaptive MCQs from your doc"},
+            {"id": "flashcard", "title": "Flashcards", "description": "Active-recall study cards"},
+            {"id": "revision", "title": "Quick Revision", "description": "Exam-ready cheat sheet"},
+            {"id": "teach", "title": "Explain Topics", "description": "Step-by-step tutor mode"},
+            {"id": "plan", "title": "Study Plan", "description": "Build a revision schedule"},
+            {"id": "chat", "title": "Chat with Doc", "description": "Ask any grounded question"},
         ]
     else:
         body = (
-            "*Welcome to Study Bot!*\n\n"
-            "I can help you learn anything. What do you need?"
+            "👋 *Welcome to Hansida — AI Study Assistant*\n\n"
+            "Upload any *PDF, Word, PPT, CSV, image, or voice note*, or pick a study mode:"
         )
         rows = [
-            {"id": "quiz",      "title": "Quiz Me",             "description": "Quiz on any topic"},
-            {"id": "flashcard", "title": "Flashcards",          "description": "Create flashcards"},
-            {"id": "revision",  "title": "Quick Revision",      "description": "Summarize a topic"},
-            {"id": "teach",     "title": "Teach Me",            "description": "Explain a concept"},
-            {"id": "project",   "title": "Project Ideas",       "description": "Get project ideas"},
+            {"id": "quiz", "title": "Quiz Me", "description": "5 MCQs on any topic"},
+            {"id": "flashcard", "title": "Flashcards", "description": "Active-recall cards + hooks"},
+            {"id": "revision", "title": "Quick Revision", "description": "Exam-focused cheat sheet"},
+            {"id": "teach", "title": "Teach Me", "description": "Intuition, examples & checks"},
+            {"id": "plan", "title": "Study Plan", "description": "Realistic day-by-day schedule"},
+            {"id": "project", "title": "Project Ideas", "description": "Practical portfolio builds"},
         ]
-
-    return send_list(to, body, "Choose Option", rows)
-
-
-# ── Upload media to WhatsApp ──────────────────────────────
-def _upload_media(file_path: str) -> str:
-    url = f"https://graph.facebook.com/v19.0/{PHONE_NUMBER_ID}/media"
-
-    # Detect mime type
-    ext = os.path.splitext(file_path)[1].lower()
-    mime_types = {
-        ".jpg":  "image/jpeg",
-        ".jpeg": "image/jpeg",
-        ".png":  "image/png",
-        ".pdf":  "application/pdf",
-        ".mp4":  "video/mp4",
-    }
-    mime = mime_types.get(ext, "application/octet-stream")
-
-    try:
-        with open(file_path, "rb") as f:
-            response = requests.post(
-                url,
-                headers={"Authorization": f"Bearer {WHATSAPP_TOKEN}"},
-                files={"file": (os.path.basename(file_path), f, mime)},
-                data={"messaging_product": "whatsapp"}
-            )
-        result = response.json()
-        return result.get("id")
-    except Exception as e:
-        print(f"[SENDER] Media upload failed: {e}")
-        return None
+    return send_list(to, body, "Study Menu", rows)
 
 
-# ── Core send function ────────────────────────────────────
 def _send(payload: dict) -> bool:
-    try:
-        response = requests.post(API_URL, headers=HEADERS, json=payload)
-        result   = response.json()
-
-        if response.status_code == 200:
-            print(f"[SENDER] Message sent to {payload['to']}")
-            return True
-        else:
-            print(f"[SENDER] Failed: {result}")
+    url = _api_url()
+    headers = _headers()
+    for attempt in range(3):
+        try:
+            response = requests.post(url, headers=headers, json=payload, timeout=15)
+            if response.status_code == 200:
+                print(f"[SENDER] Message sent to {payload.get('to')}")
+                return True
+            if response.status_code in (429, 500, 502, 503, 504) and attempt < 2:
+                time.sleep(1.0 * (attempt + 1))
+                continue
+            print(f"[SENDER] Failed ({response.status_code}): {response.text[:300]}")
             return False
-
-    except Exception as e:
-        print(f"[SENDER] Exception: {e}")
-        return False
+        except Exception as e:
+            if attempt < 2:
+                time.sleep(1.0 * (attempt + 1))
+                continue
+            print(f"[SENDER] Exception: {e}")
+            return False
+    return False

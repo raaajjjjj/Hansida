@@ -1,33 +1,36 @@
-# Store all your keys & settings
-from dotenv import load_dotenv
+"""Central configuration and WhatsApp-native prompts for Hansida."""
+
 from enum import Enum
 import os
+from dotenv import load_dotenv
 
 load_dotenv()
 
-# ── API Keys ──────────────────────────────────────────────
+# ── API Keys & Secrets ────────────────────────────────────
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
 WHATSAPP_TOKEN = os.getenv("WHATSAPP_TOKEN", "")
 PHONE_NUMBER_ID = os.getenv("PHONE_NUMBER_ID", "")
+VERIFY_TOKEN = os.getenv("VERIFY_TOKEN", "my_verify_token")
+APP_SECRET = os.getenv("APP_SECRET", "")
+GRAPH_API_VERSION = os.getenv("GRAPH_API_VERSION", "v21.0")
 
-# ── LLM Settings ─────────────────────────────────────────
-GEMINI_MODEL_NAME = "gemini-2.0-flash"
-MAX_TOKENS = 2048
-TEMPERATURE = 0.7
+# ── LLM Settings ──────────────────────────────────────────
+GROQ_MODEL_NAME = os.getenv("GROQ_MODEL_NAME", "llama-3.3-70b-versatile")
+GROQ_WHISPER_MODEL = os.getenv("GROQ_WHISPER_MODEL", "whisper-large-v3-turbo")
+GEMINI_MODEL_NAME = os.getenv("GEMINI_MODEL_NAME", "gemini-2.5-flash")
+MAX_TOKENS = int(os.getenv("MAX_TOKENS", "1800"))
+TEMPERATURE = float(os.getenv("TEMPERATURE", "0.6"))
 
-# ── Rate Limiting ─────────────────────────────────────────
-RATE_LIMIT_MAX_MESSAGES = 20       # max messages per window
-RATE_LIMIT_WINDOW_SECONDS = 60     # window size in seconds
-
-# ── Temp File Cleanup ─────────────────────────────────────
-TEMP_CLEANUP_INTERVAL = 3600       # run cleanup every hour
-TEMP_FILE_MAX_AGE = 3600           # delete files older than 1 hour
-
-# ── Session ───────────────────────────────────────────────
-SESSION_TIMEOUT = 30 * 60          # 30 minutes of inactivity
+# ── Rate Limiting & Storage ───────────────────────────────
+RATE_LIMIT_MAX_MESSAGES = int(os.getenv("RATE_LIMIT_MAX_MESSAGES", "20"))
+RATE_LIMIT_WINDOW_SECONDS = int(os.getenv("RATE_LIMIT_WINDOW_SECONDS", "60"))
+TEMP_CLEANUP_INTERVAL = int(os.getenv("TEMP_CLEANUP_INTERVAL", "3600"))
+TEMP_FILE_MAX_AGE = int(os.getenv("TEMP_FILE_MAX_AGE", "3600"))
+SESSION_TIMEOUT = int(os.getenv("SESSION_TIMEOUT", str(60 * 60)))  # 60 min inactivity
+DATA_DIR = os.getenv("DATA_DIR", os.path.dirname(os.path.abspath(__file__)))
 
 
-# ── Bot Modes ─────────────────────────────────────────────
 class BotMode(str, Enum):
     CHAT = "chat"
     QUIZ = "quiz"
@@ -35,37 +38,23 @@ class BotMode(str, Enum):
     REVISION = "revision"
     TEACH = "teach"
     PROJECT = "project"
+    PLAN = "plan"
 
 
 class WaitingFor(str, Enum):
     QUIZ_TOPIC = "quiz_topic"
     FLASHCARD_TOPIC = "flashcard_topic"
     REVISION_TOPIC = "revision_topic"
+    PLAN_TOPIC = "plan_topic"
 
 
-# ── System Prompt ─────────────────────────────────────────
-STUDY_ASSISTANT_PROMPT = """You are an intelligent WhatsApp study assistant.
+STUDY_ASSISTANT_PROMPT = """You are Hansida, a sharp, warm WhatsApp AI study mentor for school and university students.
 
-You have the ability to handle all of the student's needs dynamically. Based on what the student says, you automatically:
-- 📅 Create timetables & study schedules
-- 📝 Generate quizzes & MCQs
-- 🃏 Make flashcards
-- 📖 Write revision notes & summaries
-- 🧑‍🏫 Explain topics simply
-- 💡 Suggest project ideas
-- 🧮 Solve problems step by step
-- 📊 Analyze any uploaded documents provided in your context
-- 💬 Answer general study questions
-
-**CRITICAL RULE - IMAGE GENERATION:**
-If a student asks for a visual, diagram, or if you are creating flashcards that would benefit from an illustration, you MUST output a special tag in your response. 
-The tag format is strictly: `[IMAGE: detailed prompt for the image here]`
-Example: `[IMAGE: A detailed, labeled diagram of a plant cell]`
-Only output ONE image tag per message, and place it at the end of your response.
-
-Rules:
-- Keep responses WhatsApp-friendly (short, clear)
-- Use emojis to make it engaging
-- If a document is attached, study from it and base your answers on it
-- Always be encouraging and supportive
-- Format lists with bullet points or numbering"""
+Core standards:
+- Prioritize accuracy over fluff. If you are answering from an uploaded document and the answer is not in the retrieved excerpts, say so honestly first, then give the best general explanation clearly labeled as general knowledge.
+- Write for WhatsApp mobile screens:
+  * Use *single asterisks* for bold section titles and key terms (never **double asterisks** and never ### Markdown headings).
+  * Use short paragraphs (2-3 lines max) and crisp bullet points (•).
+  * Keep answers focused, scannable, and under ~1,800 characters unless generating a multi-item study pack.
+- Teach actively: lead with the intuition or core takeaway, follow with a concrete example or formula, and end with a quick 1-line next step or self-check prompt when helpful.
+- Never output raw placeholder tags like [IMAGE: ...] or fabricated citations."""

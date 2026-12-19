@@ -1,101 +1,43 @@
-# 📚 Hansida — WhatsApp Study Bot
+# 📚 Hansida — WhatsApp AI Study Assistant
 
-An AI-powered WhatsApp study assistant that helps students learn through quizzes, flashcards, revision notes, and interactive document analysis.
+An always-ready **WhatsApp AI study mentor** built with **FastAPI**, **Groq (`llama-3.3-70b-versatile` + Whisper voice transcription)**, **Gemini (`gemini-2.5-flash` fallback & image vision)**, and **ChromaDB (ONNX `all-MiniLM-L6-v2`)**.
 
-## ✨ Features
+## Features
 
-| Feature | Description |
-|---------|-------------|
-| 📝 **Quiz** | Auto-generated MCQ quizzes from documents or any topic |
-| 🃏 **Flashcards** | Front/back study cards for key concepts |
-| ⚡ **Revision** | Exam-focused last-minute revision notes |
-| 🎓 **Teach** | Clear topic explanations with examples |
-| 🚀 **Projects** | Creative project ideas for any subject |
-| 💬 **Chat** | Free-form Q&A with RAG-powered document context |
-| 📄 **Document Upload** | Upload PDF, DOCX, PPTX, images, CSV, Excel |
+- **Document RAG:** Upload `PDF` (with Tesseract OCR fallback), `DOCX`, `PPTX`, `CSV`, `XLSX`, `TXT`, `JSON`, or images and ask grounded questions with excerpt citations (`[Excerpt #N]`).
+- **Voice Notes:** Send WhatsApp voice messages—automatically transcribed via Groq Whisper (`whisper-large-v3-turbo`) and routed into active study modes.
+- **Interactive Study Modes:**
+  - 📝 **Quiz Me:** 5 conceptual MCQs with interactive option selector, instant explanations, and score tracking.
+  - 🃏 **Flashcards:** 8 active-recall cards with memory hooks and button navigation.
+  - ⚡ **Quick Revision:** High-yield exam cheat sheet (takeaways, formulas, exam traps, 30-second recall checklist).
+  - 🎓 **Teach Me:** Intuition-first explanation, concrete example, exam trap, and self-check prompt.
+  - 🗓️ **Study Plan:** Realistic day-by-day schedule tailored to your exam deadline.
+  - 🚀 **Project Ideas:** Practical, resume-ready build ideas.
+- **Production Reliability:** Immediate `200 OK` webhook acknowledgment with background task execution, SQLite-backed `msg_id` deduplication, persistent multi-turn chat memory, Meta `X-Hub-Signature-256` verification, and WhatsApp-native Markdown formatting + message chunking.
 
-## 🏗️ Architecture
+## Cloud Deployment (Not on Your PC)
 
-```
-User → WhatsApp → Meta API → FastAPI Webhook → Handler Router
-                                                    ↓
-                                            Feature Modules
-                                          (quiz, flashcard, etc.)
-                                                    ↓
-                                        LLM (Groq → Gemini fallback)
-                                                    ↓
-                                            ChromaDB (RAG)
-```
+### Option 1: Render (Free Cloud Web Service, No Credit Card)
+1. Fork/push this repository to GitHub (includes `Dockerfile` and `render.yaml`).
+2. In **Render**, choose **New → Blueprint** (or **New → Web Service → Docker**) and connect `raaajjjjj/Hansida`.
+3. Add environment variables from `.env.example` (`GROQ_API_KEY`, `GEMINI_API_KEY`, `WHATSAPP_TOKEN`, `PHONE_NUMBER_ID`, `VERIFY_TOKEN`, `APP_SECRET`).
+4. In **Meta Developer Dashboard → WhatsApp → Configuration**, set Callback URL to `https://<your-service>.onrender.com/webhook` and Verify Token to `VERIFY_TOKEN`.
+5. Use a **Meta System User Permanent Token** (so the WhatsApp token does not expire after 24 hours).
 
-## 🚀 Quick Start
-
-### 1. Clone & Setup
+### Option 2: Always-On Cloud VM (Oracle Cloud Always Free / VPS)
 ```bash
-git clone <repo-url>
+git clone https://github.com/raaajjjjj/Hansida.git
 cd Hansida
+cp .env.example .env  # fill in keys
+docker compose up -d --build
+```
+
+## Local Development & Tests
+
+```bash
 python -m venv .venv
-.venv\Scripts\activate        # Windows
+.venv/Scripts/activate
 pip install -r requirements.txt
-```
-
-### 2. Configure Environment
-Create a `.env` file in the project root:
-```env
-GEMINI_API_KEY=your_gemini_key
-WHATSAPP_TOKEN=your_whatsapp_token
-PHONE_NUMBER_ID=your_phone_number_id
-VERIFY_TOKEN=your_verify_token
-APP_SECRET=your_app_secret
-GROQ_API_KEY=your_groq_key
-CHROMA_DB_PATH=./chromadb
-```
-
-### 3. Run the Server
-```bash
-python main.py
-```
-The server starts at `http://localhost:8000`.
-
-### 4. Expose via ngrok (for development)
-```bash
-ngrok http 8000
-```
-Set the ngrok URL as your WhatsApp webhook: `https://<id>.ngrok.io/webhook`
-
-## 📁 Project Structure
-
-```
-Hansida/
-├── main.py                  # FastAPI server & webhook
-├── config.py                # Settings & constants
-├── requirements.txt         # Dependencies
-├── core/
-│   ├── llm.py              # LLM handler (Groq + Gemini fallback)
-│   ├── document.py          # Multi-format document processor
-│   ├── embeddings.py        # ChromaDB vector store & RAG
-│   └── session.py           # SQLite-backed session manager
-├── features/
-│   ├── quiz.py              # MCQ quiz generation & scoring
-│   ├── flashcard.py         # Flashcard generation & navigation
-│   ├── revision.py          # Revision notes generator
-│   ├── teach.py             # Teaching mode
-│   ├── project.py           # Project idea generator
-│   └── chat.py              # Free chat & topic routing
-├── whatsapp/
-│   ├── handler.py           # Message router (thin dispatcher)
-│   ├── sender.py            # WhatsApp API message sender
-│   └── parser.py            # Webhook payload parser
-├── utils/
-│   └── cleaner.py           # Text cleaning utilities
-└── tests/
-    ├── test_parsers.py      # Quiz/flashcard parser tests
-    └── test_session.py      # Session management tests
-```
-
-## 🧪 Running Tests
-```bash
 pytest tests/ -v
+uvicorn main:app --host 0.0.0.0 --port 8000
 ```
-
-## 📜 License
-MIT

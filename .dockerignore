@@ -1,0 +1,11 @@
+.git
+.venv
+__pycache__
+.pytest_cache
+*.pyc
+.env
+ngrok.exe
+sessions.db
+chromadb
+temp
+data
