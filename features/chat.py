@@ -136,5 +136,6 @@ def send_help(phone: str) -> None:
         "• */calc <expr>* — Exact math evaluator (e.g. `comb(10,3)`)\n\n"
         "*General Commands:*\n"
         "• *menu* · *status* · *cleardoc* · *cancel* · *reset*\n\n"
-        "*Tip:* Send any *PDF, DOCX, PPTX, CSV, image, or voice note* directly!",
+        "*Tip:* Send any *PDF, DOCX, PPTX, CSV, image, or voice note* directly!\n\n"
+        "_Built by Raj (aka Noaa) · github.com/raaajjjjj/Hansida_",
     )

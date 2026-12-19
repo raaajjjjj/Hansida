@@ -224,7 +224,8 @@ def send_welcome(to: str, has_doc: bool = False, filename: str | None = None) ->
         )
     else:
         body = (
-            "👋 *Hansida — Research, Plan & Build*\n\n"
+            "👋 *Hansida — Research, Plan & Build*\n"
+            "_Built by Raj (aka Noaa)_\n\n"
             "Send any *PDF, Word, PPT, CSV, image, or voice note*, or choose a tool below.\n"
             "Shortcuts: */research* · */build* · */plan* · */tasks* · */calc*"
         )

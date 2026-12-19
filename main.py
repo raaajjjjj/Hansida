@@ -182,7 +182,8 @@ async def status_page():
 <body><div class="card">
   <span class="pill">● ONLINE · Uptime {uptime_min}m</span>
   <h1>Hansida Study Assistant</h1>
-  <p>WhatsApp RAG &amp; active-recall tutor powered by <code>{GROQ_MODEL_NAME}</code> + <code>{GEMINI_MODEL_NAME}</code> and ONNX ChromaDB.</p>
+  <p>WhatsApp RAG, Research &amp; Build AI powered by <code>{GROQ_MODEL_NAME}</code> + <code>{GEMINI_MODEL_NAME}</code> and ONNX ChromaDB.</p>
+  <p>Built by <strong>Raj (aka Noaa)</strong> &middot; <a href="https://github.com/raaajjjjj/Hansida" style="color:#7dd3fc">GitHub</a></p>
   <p>Webhook: <code>/webhook</code> &middot; Health JSON: <code>/health</code> &middot; <a href="/privacy" style="color:#7dd3fc">Privacy Policy</a></p>
 </div></body></html>"""
 
